@@ -11,9 +11,8 @@
 //
 //  2. Кожен учасник команди підписує таблиці, які він створював:
 //
-//     [Ім'я] — назви таблиць через кому
-//     [Ім'я] — назви таблиць через кому
-//     [Ім'я] — назви таблиць через кому
+//     Taras Khmeliar — Members, MembershipTypes, Memberships, Trainers, Classes, ClassSchedule, Attendance
+//     Ivan Ivanenko — Specializations, TrainerSpecializations, TrainerAvailability, PersonalTraining, Equipment, FitnessGoals
 //
 //  4. У цьому файлі додайте DBML-код вашої схеми.
 //     Якщо використовуєте dbdiagram.io — там є кнопка експорту в DBML.
@@ -36,3 +35,119 @@
 
 
 // Вставте ваш DBML-код нижче 👇
+
+Table Members {
+  member_id integer [pk, increment]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(100) [not null, unique]
+  phone varchar(20) [not null, unique]
+  registered_at date [not null, default: `CURRENT_DATE`]
+}
+
+Table MembershipTypes {
+  id integer [pk, increment]
+  name varchar(20) [not null, unique, note: 'monthly / yearly / premium']
+  duration_months integer [not null]
+  price numeric(8,2) [not null]
+  description text
+}
+
+Table Memberships {
+  id integer [pk, increment]
+  member_id integer [not null, ref: > Members.member_id]
+  membership_type_id integer [not null, ref: > MembershipTypes.id]
+  start_date date [not null]
+  end_date date [not null]
+  price numeric(8,2) [not null]
+  status varchar(20) [not null, default: 'active', note: 'active / expired / cancelled']
+}
+
+Table Trainers {
+  id integer [pk, increment]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(100) [not null, unique]
+  phone varchar(20)
+  hire_date date [not null]
+  is_active boolean [not null, default: true]
+}
+
+Table Classes {
+  id integer [pk, increment]
+  name varchar(100) [not null]
+  description text
+  trainer_id integer [not null, ref: > Trainers.id]
+  duration_minutes integer [not null]
+  max_capacity integer [not null]
+  difficulty_level varchar(20)
+}
+
+Table ClassSchedule {
+  id integer [pk, increment]
+  class_id integer [not null, ref: > Classes.id]
+  start_time timestamp [not null]
+  end_time timestamp [not null]
+  room varchar(50)
+}
+
+Table Attendance {
+  id integer [pk, increment]
+  member_id integer [not null, ref: > Members.member_id]
+  schedule_id integer [not null, ref: > ClassSchedule.id]
+  status varchar(20) [not null, default: 'booked', note: 'booked / attended / missed']
+}
+
+Table Specializations {
+  id integer [pk, increment]
+  name varchar(50) [not null, unique]
+  description text
+}
+
+Table TrainerSpecializations {
+  id integer [pk, increment]
+  trainer_id integer [not null, ref: > Trainers.id]
+  specialization_id integer [not null, ref: > Specializations.id]
+  certified_at date
+}
+
+Table TrainerAvailability {
+  id integer [pk, increment]
+  trainer_id integer [not null, ref: > Trainers.id]
+  day_of_week smallint [not null, note: '1 = Monday ... 7 = Sunday']
+  start_time time [not null]
+  end_time time [not null]
+}
+
+Table PersonalTraining {
+  id integer [pk, increment]
+  member_id integer [not null, ref: > Members.member_id]
+  trainer_id integer [not null, ref: > Trainers.id]
+  session_start timestamp [not null]
+  session_end timestamp [not null]
+  status varchar(20) [not null, default: 'booked', note: 'booked / completed / cancelled']
+  notes text
+}
+
+Table Equipment {
+  id integer [pk, increment]
+  name varchar(100) [not null]
+  category varchar(50)
+  serial_number varchar(50) [unique]
+  location varchar(50)
+  purchase_date date
+  last_maintenance_date date
+  status varchar(20) [not null, default: 'available', note: 'available / in_use / maintenance / broken']
+}
+
+Table FitnessGoals {
+  id integer [pk, increment]
+  member_id integer [not null, ref: > Members.member_id]
+  goal_type varchar(50) [not null, note: 'weight_loss / muscle_gain / endurance ...']
+  description text
+  target_value numeric(8,2)
+  start_date date [not null, default: `CURRENT_DATE`]
+  target_date date
+  achievement_date date [note: 'NULL until the goal is achieved']
+  status varchar(20) [not null, default: 'in_progress', note: 'in_progress / achieved / abandoned']
+}
