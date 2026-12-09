@@ -42,7 +42,11 @@ Table Members {
   last_name varchar(50) [not null]
   email varchar(100) [not null, unique]
   phone varchar(20) [not null, unique]
+  age smallint [not null]
   registered_at date [not null, default: `CURRENT_DATE`]
+  checks {
+    `age >= 16`
+  }
 }
 
 Table MembershipTypes {
@@ -55,12 +59,18 @@ Table MembershipTypes {
 
 Table Memberships {
   id integer [pk, increment]
-  member_id integer [not null, ref: > Members.member_id]
-  membership_type_id integer [not null, ref: > MembershipTypes.id]
+  member_id integer [not null]
+  membership_type_id integer [not null]
   start_date date [not null]
   end_date date [not null]
   price numeric(8,2) [not null]
-  status varchar(20) [not null, default: 'active', note: 'active / expired / cancelled']
+  status varchar(20) [not null, default: 'active']
+  checks {
+    `end_date > start_date`
+    `start_date >= CURRENT_DATE`
+    `status IN ('active', 'expired', 'cancelled')`
+  }
+}
 }
 
 Table Trainers {
@@ -93,9 +103,12 @@ Table ClassSchedule {
 
 Table Attendance {
   id integer [pk, increment]
-  member_id integer [not null, ref: > Members.member_id]
-  schedule_id integer [not null, ref: > ClassSchedule.id]
-  status varchar(20) [not null, default: 'booked', note: 'booked / attended / missed']
+  member_id integer [not null]
+  schedule_id integer [not null]
+  status varchar(20) [not null, default: 'booked']
+  checks {
+    `status IN ('booked', 'attended', 'missed')`
+  }
 }
 
 Table Specializations {
@@ -114,9 +127,13 @@ Table TrainerSpecializations {
 Table TrainerAvailability {
   id integer [pk, increment]
   trainer_id integer [not null, ref: > Trainers.id]
-  day_of_week smallint [not null, note: '1 = Monday ... 7 = Sunday']
+  day_of_week smallint [not null, check: `day_of_week BETWEEN 1 AND 7`, note: '1 = Monday ... 7 = Sunday']
   start_time time [not null]
   end_time time [not null]
+
+  checks {
+    `end_time > start_time` [name: 'chk_availability_time_order']
+  }
 }
 
 Table PersonalTraining {
@@ -125,8 +142,12 @@ Table PersonalTraining {
   trainer_id integer [not null, ref: > Trainers.id]
   session_start timestamp [not null]
   session_end timestamp [not null]
-  status varchar(20) [not null, default: 'booked', note: 'booked / completed / cancelled']
+  status varchar(20) [not null, default: 'booked', check: `status IN ('booked', 'completed', 'cancelled')`, note: 'booked / completed / cancelled']
   notes text
+
+  checks {
+    `session_end > session_start` [name: 'chk_personal_training_time_order']
+  }
 }
 
 Table Equipment {
@@ -137,7 +158,11 @@ Table Equipment {
   location varchar(50)
   purchase_date date
   last_maintenance_date date
-  status varchar(20) [not null, default: 'available', note: 'available / in_use / maintenance / broken']
+  status varchar(20) [not null, default: 'available', check: `status IN ('available', 'in_use', 'maintenance', 'broken')`, note: 'available / in_use / maintenance / broken']
+
+  checks {
+    `last_maintenance_date >= purchase_date` [name: 'chk_equipment_maintenance_after_purchase']
+  }
 }
 
 Table FitnessGoals {
@@ -145,9 +170,15 @@ Table FitnessGoals {
   member_id integer [not null, ref: > Members.member_id]
   goal_type varchar(50) [not null, note: 'weight_loss / muscle_gain / endurance ...']
   description text
-  target_value numeric(8,2)
+  target_value numeric(8,2) [check: `target_value > 0`]
   start_date date [not null, default: `CURRENT_DATE`]
   target_date date
   achievement_date date [note: 'NULL until the goal is achieved']
-  status varchar(20) [not null, default: 'in_progress', note: 'in_progress / achieved / abandoned']
+  status varchar(20) [not null, default: 'in_progress', check: `status IN ('in_progress', 'achieved', 'abandoned')`, note: 'in_progress / achieved / abandoned']
+
+  checks {
+    `target_date >= start_date` [name: 'chk_goal_target_after_start']
+    `achievement_date >= start_date` [name: 'chk_goal_achieved_after_start']
+    `(status = 'achieved') = (achievement_date IS NOT NULL)` [name: 'chk_goal_status_matches_achievement_date']
+  }
 }
