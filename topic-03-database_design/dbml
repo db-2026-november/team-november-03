@@ -42,39 +42,44 @@ Table Members {
   last_name varchar(50) [not null]
   email varchar(100) [not null, unique]
   phone varchar(20) [not null, unique]
-  age smallint [not null]
+  birth_date date [not null]
   registered_at date [not null, default: `CURRENT_DATE`]
+
   checks {
-    `age >= 16`
+    `birth_date <= CURRENT_DATE - INTERVAL '16 years'`
   }
 }
 
 Table MembershipTypes {
-  id integer [pk, increment]
+  membership_type_id integer [pk, increment]
   name varchar(20) [not null, unique, note: 'monthly / yearly / premium']
   duration_months integer [not null]
   price numeric(8,2) [not null]
   description text
+
+  checks {
+    `price >= 0`
+    `duration_months > 0`
+  }
 }
 
 Table Memberships {
-  id integer [pk, increment]
-  member_id integer [not null]
-  membership_type_id integer [not null]
+  membership_id integer [pk, increment]
+  member_id integer [not null, ref: > Members.member_id]
+  membership_type_id integer [not null, ref: > MembershipTypes.membership_type_id]
   start_date date [not null]
   end_date date [not null]
   price numeric(8,2) [not null]
-  status varchar(20) [not null, default: 'active']
+  status varchar(20) [not null, default: 'active', note: 'active / expired / cancelled']
+
   checks {
     `end_date > start_date`
-    `start_date >= CURRENT_DATE`
     `status IN ('active', 'expired', 'cancelled')`
   }
 }
-}
 
 Table Trainers {
-  id integer [pk, increment]
+  trainer_id integer [pk, increment]
   first_name varchar(50) [not null]
   last_name varchar(50) [not null]
   email varchar(100) [not null, unique]
@@ -84,101 +89,120 @@ Table Trainers {
 }
 
 Table Classes {
-  id integer [pk, increment]
+  class_id integer [pk, increment]
   name varchar(100) [not null]
   description text
-  trainer_id integer [not null, ref: > Trainers.id]
+  trainer_id integer [not null, ref: > Trainers.trainer_id]
   duration_minutes integer [not null]
   max_capacity integer [not null]
-  difficulty_level varchar(20)
+  difficulty_level varchar(20) [not null, default: 'beginner', note: 'beginner / intermediate / advanced']
+
+
+  checks {
+    `max_capacity > 0`
+    `duration_minutes > 0`
+    `difficulty_level IN ('beginner', 'intermediate', 'advanced')`
+  }
 }
 
 Table ClassSchedule {
-  id integer [pk, increment]
-  class_id integer [not null, ref: > Classes.id]
+  class_schedule_id integer [pk, increment]
+  class_id integer [not null, ref: > Classes.class_id]
   start_time timestamp [not null]
   end_time timestamp [not null]
   room varchar(50)
+
+  checks {
+    `end_time > start_time`
+  }
 }
 
 Table Attendance {
-  id integer [pk, increment]
-  member_id integer [not null]
-  schedule_id integer [not null]
-  status varchar(20) [not null, default: 'booked']
+  member_id integer [not null, ref: > Members.member_id]
+  schedule_id integer [not null, ref: > ClassSchedule.class_schedule_id]
+  status varchar(20) [not null, default: 'booked', note: 'booked / attended / missed']
+
+  indexes {
+    (member_id, schedule_id) [unique]
+  }
+
   checks {
     `status IN ('booked', 'attended', 'missed')`
   }
 }
 
 Table Specializations {
-  id integer [pk, increment]
+  specialization_id integer [pk, increment]
   name varchar(50) [not null, unique]
   description text
 }
 
 Table TrainerSpecializations {
-  id integer [pk, increment]
-  trainer_id integer [not null, ref: > Trainers.id]
-  specialization_id integer [not null, ref: > Specializations.id]
+  trainer_id integer [not null, ref: > Trainers.trainer_id]
+  specialization_id integer [not null, ref: > Specializations.specialization_id]
   certified_at date
+
+  indexes {
+    (trainer_id, specialization_id) [unique]
+  }
 }
 
 Table TrainerAvailability {
-  id integer [pk, increment]
-  trainer_id integer [not null, ref: > Trainers.id]
-  day_of_week smallint [not null, check: `day_of_week BETWEEN 1 AND 7`, note: '1 = Monday ... 7 = Sunday']
+  trainer_availability_id integer [pk, increment]
+  trainer_id integer [not null, ref: > Trainers.trainer_id]
+  day_of_week smallint [not null, note: '1 = Monday ... 7 = Sunday']
   start_time time [not null]
   end_time time [not null]
 
   checks {
-    `end_time > start_time` [name: 'chk_availability_time_order']
+    `end_time > start_time`
   }
 }
 
 Table PersonalTraining {
-  id integer [pk, increment]
+  personal_training_id integer [pk, increment]
   member_id integer [not null, ref: > Members.member_id]
-  trainer_id integer [not null, ref: > Trainers.id]
+  trainer_id integer [not null, ref: > Trainers.trainer_id]
   session_start timestamp [not null]
   session_end timestamp [not null]
-  status varchar(20) [not null, default: 'booked', check: `status IN ('booked', 'completed', 'cancelled')`, note: 'booked / completed / cancelled']
+  status varchar(20) [not null, default: 'booked', note: 'booked / completed / cancelled']
   notes text
 
   checks {
-    `session_end > session_start` [name: 'chk_personal_training_time_order']
+    `session_end > session_start`
   }
 }
 
 Table Equipment {
-  id integer [pk, increment]
+  equipment_id integer [pk, increment]
   name varchar(100) [not null]
   category varchar(50)
   serial_number varchar(50) [unique]
   location varchar(50)
   purchase_date date
   last_maintenance_date date
-  status varchar(20) [not null, default: 'available', check: `status IN ('available', 'in_use', 'maintenance', 'broken')`, note: 'available / in_use / maintenance / broken']
-
+  status varchar(20) [not null, default: 'available', note: 'available / in_use / maintenance / broken']
+  
   checks {
-    `last_maintenance_date >= purchase_date` [name: 'chk_equipment_maintenance_after_purchase']
+    `last_maintenance_date >= purchase_date`
   }
 }
 
 Table FitnessGoals {
-  id integer [pk, increment]
+  fitness_goal_id integer [pk, increment]
   member_id integer [not null, ref: > Members.member_id]
   goal_type varchar(50) [not null, note: 'weight_loss / muscle_gain / endurance ...']
   description text
-  target_value numeric(8,2) [check: `target_value > 0`]
+  target_value numeric(8,2)
   start_date date [not null, default: `CURRENT_DATE`]
   target_date date
   achievement_date date [note: 'NULL until the goal is achieved']
-  status varchar(20) [not null, default: 'in_progress', check: `status IN ('in_progress', 'achieved', 'abandoned')`, note: 'in_progress / achieved / abandoned']
-
+  status varchar(20) [not null, default: 'in_progress', note: 'in_progress / achieved / abandoned']
+  
   checks {
-    `target_date >= start_date` [name: 'chk_goal_target_after_start']
-    `achievement_date >= start_date` [name: 'chk_goal_achieved_after_start']
-    `(status = 'achieved') = (achievement_date IS NOT NULL)` [name: 'chk_goal_status_matches_achievement_date']
+    `target_date >= start_date`
+    `achievement_date >= start_date`
+    `(status = 'achieved') = (achievement_date IS NOT NULL)`
+    `status IN ('in_progress', 'achieved', 'abandoned')`
   }
 }
