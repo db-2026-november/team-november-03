@@ -36,7 +36,7 @@
 
 // Вставте ваш DBML-код нижче 👇
 
-Table Members {
+Table members {
   member_id integer [pk, increment]
   first_name varchar(50) [not null]
   last_name varchar(50) [not null]
@@ -46,11 +46,11 @@ Table Members {
   registered_at date [not null, default: `CURRENT_DATE`]
 
   checks {
-    `birth_date <= CURRENT_DATE - INTERVAL '16 years'`
+    `birth_date <= CURRENT_DATE - INTERVAL '16 years'` [name: 'chk_members_min_age']
   }
 }
 
-Table MembershipTypes {
+Table membership_types {
   membership_type_id integer [pk, increment]
   name varchar(20) [not null, unique, note: 'monthly / yearly / premium']
   duration_months integer [not null]
@@ -58,27 +58,32 @@ Table MembershipTypes {
   description text
 
   checks {
-    `price >= 0`
-    `duration_months > 0`
+    `price >= 0` [name: 'chk_membership_types_price']
+    `duration_months > 0` [name: 'chk_membership_types_duration']
   }
 }
 
-Table Memberships {
+Table memberships {
   membership_id integer [pk, increment]
-  member_id integer [not null, ref: > Members.member_id]
-  membership_type_id integer [not null, ref: > MembershipTypes.membership_type_id]
+  member_id integer [not null]
+  membership_type_id integer [not null]
   start_date date [not null]
   end_date date [not null]
   price numeric(8,2) [not null]
   status varchar(20) [not null, default: 'active', note: 'active / expired / cancelled']
 
+  indexes {
+    member_id [name: 'idx_memberships_member_id']
+    membership_type_id [name: 'idx_memberships_membership_type_id']
+  }
+
   checks {
-    `end_date > start_date`
-    `status IN ('active', 'expired', 'cancelled')`
+    `end_date > start_date` [name: 'chk_memberships_dates']
+    `status IN ('active', 'expired', 'cancelled')` [name: 'chk_memberships_status']
   }
 }
 
-Table Trainers {
+Table trainers {
   trainer_id integer [pk, increment]
   first_name varchar(50) [not null]
   last_name varchar(50) [not null]
@@ -88,92 +93,112 @@ Table Trainers {
   is_active boolean [not null, default: true]
 }
 
-Table Classes {
+Table classes {
   class_id integer [pk, increment]
   name varchar(100) [not null]
   description text
-  trainer_id integer [not null, ref: > Trainers.trainer_id]
+  trainer_id integer [not null]
   duration_minutes integer [not null]
   max_capacity integer [not null]
   difficulty_level varchar(20) [not null, default: 'beginner', note: 'beginner / intermediate / advanced']
 
+  indexes {
+    trainer_id [name: 'idx_classes_trainer_id']
+  }
 
   checks {
-    `max_capacity > 0`
-    `duration_minutes > 0`
-    `difficulty_level IN ('beginner', 'intermediate', 'advanced')`
+    `max_capacity > 0` [name: 'chk_classes_capacity']
+    `duration_minutes > 0` [name: 'chk_classes_duration']
+    `difficulty_level IN ('beginner', 'intermediate', 'advanced')` [name: 'chk_classes_difficulty']
   }
 }
 
-Table ClassSchedule {
+Table class_schedule {
   class_schedule_id integer [pk, increment]
-  class_id integer [not null, ref: > Classes.class_id]
+  class_id integer [not null]
   start_time timestamp [not null]
   end_time timestamp [not null]
   room varchar(50)
 
+  indexes {
+    class_id [name: 'idx_class_schedule_class_id']
+  }
+
   checks {
-    `end_time > start_time`
+    `end_time > start_time` [name: 'chk_class_schedule_time']
   }
 }
 
-Table Attendance {
-  member_id integer [not null, ref: > Members.member_id]
-  schedule_id integer [not null, ref: > ClassSchedule.class_schedule_id]
+Table attendance {
+  member_id integer [not null]
+  schedule_id integer [not null]
   status varchar(20) [not null, default: 'booked', note: 'booked / attended / missed']
 
   indexes {
-    (member_id, schedule_id) [unique]
+    (member_id, schedule_id) [pk]
+    schedule_id [name: 'idx_attendance_schedule_id']
   }
 
   checks {
-    `status IN ('booked', 'attended', 'missed')`
+    `status IN ('booked', 'attended', 'missed')` [name: 'chk_attendance_status']
   }
 }
 
-Table Specializations {
+Table specializations {
   specialization_id integer [pk, increment]
   name varchar(50) [not null, unique]
   description text
 }
 
-Table TrainerSpecializations {
-  trainer_id integer [not null, ref: > Trainers.trainer_id]
-  specialization_id integer [not null, ref: > Specializations.specialization_id]
+Table trainer_specializations {
+  trainer_id integer [not null]
+  specialization_id integer [not null]
   certified_at date
 
   indexes {
-    (trainer_id, specialization_id) [unique]
+    (trainer_id, specialization_id) [pk]
+    specialization_id [name: 'idx_trainer_specializations_specialization_id']
   }
 }
 
-Table TrainerAvailability {
+Table trainer_availability {
   trainer_availability_id integer [pk, increment]
-  trainer_id integer [not null, ref: > Trainers.trainer_id]
+  trainer_id integer [not null]
   day_of_week smallint [not null, note: '1 = Monday ... 7 = Sunday']
   start_time time [not null]
   end_time time [not null]
 
+  indexes {
+    trainer_id [name: 'idx_trainer_availability_trainer_id']
+  }
+
   checks {
-    `end_time > start_time`
+    `end_time > start_time` [name: 'chk_trainer_availability_time']
+    `day_of_week BETWEEN 1 AND 7` [name: 'chk_trainer_availability_day']
   }
 }
 
-Table PersonalTraining {
+Table personal_training {
   personal_training_id integer [pk, increment]
-  member_id integer [not null, ref: > Members.member_id]
-  trainer_id integer [not null, ref: > Trainers.trainer_id]
+  member_id integer [not null]
+  trainer_id integer [not null]
   session_start timestamp [not null]
   session_end timestamp [not null]
   status varchar(20) [not null, default: 'booked', note: 'booked / completed / cancelled']
   notes text
 
+  indexes {
+    member_id [name: 'idx_personal_training_member_id']
+    trainer_id [name: 'idx_personal_training_trainer_id']
+  }
+
   checks {
-    `session_end > session_start`
+    `session_end > session_start` [name: 'chk_personal_training_time']
+    `status IN ('booked', 'completed', 'cancelled')` [name: 'chk_personal_training_status']
   }
 }
 
-Table Equipment {
+Table equipment {
   equipment_id integer [pk, increment]
   name varchar(100) [not null]
   category varchar(50)
@@ -182,27 +207,81 @@ Table Equipment {
   purchase_date date
   last_maintenance_date date
   status varchar(20) [not null, default: 'available', note: 'available / in_use / maintenance / broken']
-  
+
   checks {
-    `last_maintenance_date >= purchase_date`
+    `last_maintenance_date >= purchase_date` [name: 'chk_equipment_maintenance_date']
+    `status IN ('available', 'in_use', 'maintenance', 'broken')` [name: 'chk_equipment_status']
   }
 }
 
-Table FitnessGoals {
+Table fitness_goals {
   fitness_goal_id integer [pk, increment]
-  member_id integer [not null, ref: > Members.member_id]
+  member_id integer [not null]
   goal_type varchar(50) [not null, note: 'weight_loss / muscle_gain / endurance ...']
   description text
-  target_value numeric(8,2)
+  target_value numeric(8,2) [not null]
   start_date date [not null, default: `CURRENT_DATE`]
   target_date date
   achievement_date date [note: 'NULL until the goal is achieved']
   status varchar(20) [not null, default: 'in_progress', note: 'in_progress / achieved / abandoned']
-  
+
+  indexes {
+    member_id [name: 'idx_fitness_goals_member_id']
+  }
+
   checks {
-    `target_date >= start_date`
-    `achievement_date >= start_date`
-    `(status = 'achieved') = (achievement_date IS NOT NULL)`
-    `status IN ('in_progress', 'achieved', 'abandoned')`
+    `target_date >= start_date` [name: 'chk_fitness_goals_target_date']
+    `achievement_date >= start_date` [name: 'chk_fitness_goals_achievement_date']
+    `(status = 'achieved') = (achievement_date IS NOT NULL)` [name: 'chk_fitness_goals_achieved_consistency']
+    `status IN ('in_progress', 'achieved', 'abandoned')` [name: 'chk_fitness_goals_status']
+    `target_value > 0` [name: 'chk_fitness_goals_target_value']
   }
 }
+
+// --- Абонементи ---
+
+// Не можна видалити клієнта, у якого є абонементи: історія платежів має зберігатися
+Ref fk_memberships_member: memberships.member_id > members.member_id [delete: restrict]
+
+// Не можна видалити тип абонемента, за яким уже були продані абонементи
+Ref fk_memberships_membership_type: memberships.membership_type_id > membership_types.membership_type_id [delete: restrict]
+
+// --- Заняття та розклад ---
+
+// Не можна видалити тренера, за яким закріплені заняття
+Ref fk_classes_trainer: classes.trainer_id > trainers.trainer_id [delete: restrict]
+
+// Видалили заняття: його розклад втрачає сенс, тому видаляється разом із ним
+Ref fk_class_schedule_class: class_schedule.class_id > classes.class_id [delete: cascade]
+
+// --- Відвідування ---
+
+// Видалили клієнта: його записи на заняття видаляються разом із ним
+Ref fk_attendance_member: attendance.member_id > members.member_id [delete: cascade]
+
+// Видалили конкретне заняття з розкладу: записи на нього видаляються
+Ref fk_attendance_schedule: attendance.schedule_id > class_schedule.class_schedule_id [delete: cascade]
+
+// --- Спеціалізації та графік тренерів ---
+
+// Таблиця-зв'язка: видалили тренера, його сертифікації видаляються
+Ref fk_trainer_specializations_trainer: trainer_specializations.trainer_id > trainers.trainer_id [delete: cascade]
+
+// Таблиця-зв'язка: видалили спеціалізацію, зв'язки з тренерами видаляються
+Ref fk_trainer_specializations_specialization: trainer_specializations.specialization_id > specializations.specialization_id [delete: cascade]
+
+// Графік роботи належить тренеру: видалили тренера, графік видаляється
+Ref fk_trainer_availability_trainer: trainer_availability.trainer_id > trainers.trainer_id [delete: cascade]
+
+// --- Персональні тренування ---
+
+// Не можна видалити клієнта з історією персональних тренувань
+Ref fk_personal_training_member: personal_training.member_id > members.member_id [delete: restrict]
+
+// Не можна видалити тренера з історією персональних тренувань
+Ref fk_personal_training_trainer: personal_training.trainer_id > trainers.trainer_id [delete: restrict]
+
+// --- Фітнес-цілі ---
+
+// Цілі належать клієнту: видалили клієнта, його цілі видаляються
+Ref fk_fitness_goals_member: fitness_goals.member_id > members.member_id [delete: cascade]
